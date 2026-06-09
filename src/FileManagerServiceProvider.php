@@ -5,6 +5,7 @@ namespace Alexusmai\LaravelFileManager;
 use Alexusmai\LaravelFileManager\Middleware\FileManagerACL;
 use Alexusmai\LaravelFileManager\Services\ACLService\ACLRepository;
 use Alexusmai\LaravelFileManager\Services\ConfigService\ConfigRepository;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
 class FileManagerServiceProvider extends ServiceProvider
@@ -17,7 +18,7 @@ class FileManagerServiceProvider extends ServiceProvider
     public function boot()
     {
         // routes
-        $this->loadRoutesFrom(__DIR__.'/routes.php');
+        $this->configureRoutes();
 
         // views
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'file-manager');
@@ -73,5 +74,30 @@ class FileManagerServiceProvider extends ServiceProvider
 
         // register ACL middleware
         $this->app['router']->aliasMiddleware('fm-acl', FileManagerACL::class);
+    }
+
+    /**
+     * Configure the routes offered by the application
+     * @return void
+     */
+    protected function configureRoutes() {
+        if(!FileManager::$registersRoutes) return;
+
+        $config = resolve(ConfigRepository::class);
+
+        // App middleware list
+        $middleware = $config->getMiddleware();
+
+        /**
+         * If ACL ON add "fm-acl" middleware to array
+         */
+        if ($config->getAcl()) {
+            $middleware[] = 'fm-acl';
+        }
+
+        Route::group([
+            'middleware' => $middleware,
+            'prefix'     => $config->getRoutePrefix(),
+        ], fn() => FileManager::routes());
     }
 }

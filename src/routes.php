@@ -1,27 +1,9 @@
 <?php
 
 use Alexusmai\LaravelFileManager\Controllers\FileManagerController;
-use Alexusmai\LaravelFileManager\Services\ConfigService\ConfigRepository;
 use Illuminate\Support\Facades\Route;
 
-$config = resolve(ConfigRepository::class);
-
-// App middleware list
-$middleware = $config->getMiddleware();
-
-/**
- * If ACL ON add "fm-acl" middleware to array
- */
-if ($config->getAcl()) {
-    $middleware[] = 'fm-acl';
-}
-
-Route::group([
-    'middleware' => $middleware,
-    'prefix'     => $config->getRoutePrefix(),
-    'namespace'  => 'Alexusmai\LaravelFileManager\Controllers',
-], function () {
-
+Route::namespace('Alexusmai\LaravelFileManager\Controllers')->group(function () {
     Route::get('initialize', [FileManagerController::class, 'initialize'])
         ->name('fm.initialize');
 

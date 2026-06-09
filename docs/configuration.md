@@ -154,6 +154,29 @@ class TestConfigRepository implements ConfigRepository
 
 For example see [src/Services/ConfigService/DefaultConfigRepository.php](https://github.com/alexusmai/laravel-file-manager/blob/master/src/Services/ConfigService/DefaultConfigRepository.php)
 
+## Disabling automatic route registration
+
+If you wish to disable the default route and register them with your own logic you can
+
+In your `AppServiceProvider`
+```php
+class AppServiceProvider extends ServiceProvider
+{
+    /**
+    * Register any application services. 
+    */
+    public function register(): void {
+        FileManager::$registersRoutes = false;
+    }   
+}       
+```
+
+Then in your web routes file call 
+```php
+FileManager::routes();
+```
+
+
 ## What's next
 
 [ACL](./acl.md)
