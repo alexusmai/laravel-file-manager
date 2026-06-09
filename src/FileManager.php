@@ -22,6 +22,13 @@ class FileManager
     use PathTrait, ContentTrait, CheckTrait;
 
     /**
+     * Indicates if routes will be registered.
+     *
+     * @var bool
+     */
+    public static $registersRoutes = true;
+
+    /**
      * @var ConfigRepository
      */
     public ConfigRepository $configRepository;
@@ -484,5 +491,11 @@ class FileManager
         }
 
         return Storage::disk($disk)->response($path, $filename, ['Accept-Ranges' => 'bytes']);
+    }
+
+    public static function routes(): void {
+        (static function (): void {
+            require realpath(__DIR__ . '/routes.php');
+        })();
     }
 }
