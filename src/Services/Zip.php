@@ -166,8 +166,20 @@ class Zip
             return false;
         }
 
+        $extractPath = $folder ? $rootPath.'/'.$folder : $rootPath;
+
         if ($this->zip->open($zipPath) === true) {
-            $this->zip->extractTo($folder ? $rootPath.'/'.$folder : $rootPath);
+            // Prevent "Zip Slip": reject archives whose entries would be
+            // written outside of the intended extraction directory.
+            if (! $this->isSafeArchive($extractPath)) {
+                $this->zip->close();
+
+                event(new UnzipFailed($this->request));
+
+                return false;
+            }
+
+            $this->zip->extractTo($extractPath);
             $this->zip->close();
 
             event(new UnzipCreated($this->request));
@@ -178,6 +190,59 @@ class Zip
         event(new UnzipFailed($this->request));
 
         return false;
+    }
+
+    /**
+     * Make sure every entry of the opened archive stays inside $extractPath
+     * after extraction (protection against directory traversal / Zip Slip).
+     *
+     * @param  string  $extractPath
+     *
+     * @return bool
+     */
+    protected function isSafeArchive($extractPath): bool
+    {
+        $base = rtrim(str_replace('\\', '/', $extractPath), '/').'/';
+
+        for ($i = 0; $i < $this->zip->numFiles; $i++) {
+            $entry = $this->zip->getNameIndex($i);
+
+            if ($entry === false) {
+                return false;
+            }
+
+            $normalized = str_replace('\\', '/', $entry);
+
+            // Absolute paths are never allowed
+            if (strpos($normalized, '/') === 0 || preg_match('#^[A-Za-z]:/#', $normalized)) {
+                return false;
+            }
+
+            // Resolve "." and ".." segments of the destination path
+            $segments = [];
+            foreach (explode('/', $base.$normalized) as $segment) {
+                if ($segment === '' || $segment === '.') {
+                    continue;
+                }
+                if ($segment === '..') {
+                    if (empty($segments)) {
+                        return false;
+                    }
+                    array_pop($segments);
+                    continue;
+                }
+                $segments[] = $segment;
+            }
+
+            $resolved = '/'.implode('/', $segments).'/';
+
+            // The resolved destination must stay inside the base directory
+            if (strpos($resolved, '/'.trim($base, '/').'/') !== 0) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
