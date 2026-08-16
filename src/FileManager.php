@@ -13,7 +13,8 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Intervention\Image\Laravel\Facades\Image;
+use Intervention\Image\Drivers\Gd\Driver;
+use Intervention\Image\ImageManager;
 use League\Flysystem\FilesystemException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -314,13 +315,18 @@ class FileManager
      */
     public function thumbnails($disk, $path): mixed
     {
+        $manager = new ImageManager(new Driver());
+
+        $image = $manager
+            ->read(Storage::disk($disk)->get($path))
+            ->coverDown(80, 80);
+
         return response()->make(
-            Image::read(
-                Storage::disk($disk)->get($path))
-                ->coverDown(80, 80)
-                ->encode(),
+            (string) $image->encode(),
             200,
-            ['Content-Type' => Storage::disk($disk)->mimeType($path)]
+            [
+                'Content-Type' => Storage::disk($disk)->mimeType($path),
+            ]
         );
     }
 
@@ -335,11 +341,7 @@ class FileManager
      */
     public function preview($disk, $path): mixed
     {
-        return response()->make(
-            Image::read(Storage::disk($disk)->get($path))->encode(),
-            200,
-            ['Content-Type' => Storage::disk($disk)->mimeType($path)]
-        );
+        return Storage::disk($disk)->response($path);
     }
 
     /**
